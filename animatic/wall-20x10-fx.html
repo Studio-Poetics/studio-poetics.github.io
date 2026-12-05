@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sand to Mirror: 20x10 ft projection</title>
+<style>
+  :root { --paper: #faf8f4; --ink: #1d1a16; --muted: #6b645a; --line: #d8d2c8; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-size: 18px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; padding: 16px 24px; }
+  header h1 { margin: 0; font-size: 26px; font-weight: 600; }
+  header .sub, #status, button, #time { font-family: Menlo, "SF Mono", monospace; font-size: 14px; }
+  header .sub, #status, #time { color: var(--muted); }
+  button { padding: 8px 14px; border: 1px solid var(--ink); background: #fff; color: var(--ink); cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  #scrub { flex: 1 1 320px; accent-color: #b4532a; }
+  #status { padding: 0 24px 8px; }
+  main { padding: 0 16px 24px; }
+  svg { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); touch-action: manipulation; }
+  body.projector svg { background: #000; }
+  body.projector #art, body.projector #reg { visibility: hidden; }
+  body:not(.zones) #zones { display: none; }
+  #zones text { font-family: Menlo, "SF Mono", monospace; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sand to Mirror</h1>
+  <span class="sub">projection layer, 20 x 10 ft wall</span>
+  <button id="play">Pause</button>
+  <input id="scrub" type="range" min="0" step="0.01" value="0" aria-label="Timeline">
+  <span id="time"></span>
+  <button id="mode" aria-pressed="false">Projector view</button>
+  <button id="zbtn" aria-pressed="false">Show touch zones</button>
+</header>
+<div id="status"></div>
+<main><svg id="wall" xmlns="http://www.w3.org/2000/svg"></svg></main>
+<script src="js/wall.js"></script>
+<script src="js/wallfx.js"></script>
+<script>
+(function () {
+  const { WALL: W, FLOW } = window.WALL;
+  const FX = window.WALLFX;
+  const svg = document.getElementById('wall');
+  svg.setAttribute('viewBox', `0 0 ${W.w} ${W.h}`);
+  // print layer stays in the DOM in projector view (hidden) so touch zones can still be measured
+  svg.innerHTML = window.WALL.build() + '<g id="fx"></g><g id="tp"></g><g id="zones"></g>';
+  const fxg = document.getElementById('fx');
+
+  // touch zones: one padded rect per station group (step 03 has three), in wall mm
+  const PAD = 40;
+  const zones = [];
+  FX.STEPS.forEach((st) => st.groups.forEach((id) => {
+    const b = document.getElementById(id).getBBox(), SH = window.WALL.SHIFT || 0;
+    b.y -= SH; // art is drawn SHIFT mm higher than its local coords
+    zones.push({ id: st.id, group: id, title: st.title, start: st.start, bx0: b.x, by0: b.y, bx1: b.x + b.width, by1: b.y + b.height, x0: b.x - PAD, y0: b.y - PAD, x1: b.x + b.width + PAD, y1: b.y + b.height + PAD });
+  }));
+  // padded zones of neighbouring stations overlap; the finger goes to the station whose
+  // unpadded artwork is nearest (0 inside it), smaller zone first on a tie
+  function hit(x, y) {
+    let best = null;
+    zones.forEach((z) => {
+      if (x < z.x0 || x > z.x1 || y < z.y0 || y > z.y1) return;
+      const dx = Math.max(z.bx0 - x, 0, x - z.bx1), dy = Math.max(z.by0 - y, 0, y - z.by1);
+      const d = Math.hypot(dx, dy), a = (z.x1 - z.x0) * (z.y1 - z.y0);
+      if (!best || d < best.d || (d === best.d && a < best.a)) best = { z, d, a };
+    });
+    return best && best.z;
+  }
+  document.getElementById('zones').innerHTML = zones.map((z) =>
+    `<rect x="${z.x0}" y="${z.y0}" width="${z.x1 - z.x0}" height="${z.y1 - z.y0}" fill="#b4532a" fill-opacity="0.06" stroke="#b4532a" stroke-width="4" stroke-dasharray="20 14"/>` +
+    `<text x="${z.x0 + 16}" y="${z.y0 + 60}" font-size="56" fill="#b4532a">${z.id}</text>`).join('');
+
+  const tps = FX.touchPoints(), tpg = document.getElementById('tp');
+  const tpHit = (x, y) => tps.find((p) => Math.hypot(x - p.x, y - p.y) <= p.r + 20);
+
+  const scrub = document.getElementById('scrub'), playBtn = document.getElementById('play'), timeEl = document.getElementById('time');
+  scrub.max = FX.DURATION;
+  let t = 0, playing = true, last = null;
+
+  function draw() {
+    fxg.innerHTML = FX.render(t, FLOW);
+    tpg.innerHTML = FX.touchMarks(t, tps);
+    scrub.value = t;
+    const st = FX.stepAt(t);
+    timeEl.textContent = `${t.toFixed(1)} / ${FX.DURATION.toFixed(1)} s, step ${st.id}`;
+  }
+  function frame(now) {
+    if (playing && last !== null) {
+      t += (now - last) / 1000;
+      if (t >= FX.DURATION) t = 0; // attract loop
+    }
+    last = now;
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  window.seekWall = (v) => { t = Math.max(0, Math.min(FX.DURATION, v)); draw(); return t; };
+  window.wallFxInfo = () => ({ touchPoints: tps, t, duration: FX.DURATION, step: FX.stepAt(t).id, playing, zones });
+  window.wallFxPlay = (on) => { playing = on; playBtn.textContent = on ? 'Pause' : 'Play'; };
+
+  playBtn.onclick = () => window.wallFxPlay(!playing);
+  scrub.oninput = () => window.seekWall(+scrub.value);
+  const toggle = (cls, btn, on, off) => () => {
+    const v = document.body.classList.toggle(cls);
+    btn.setAttribute('aria-pressed', v); btn.textContent = v ? off : on;
+  };
+  const mb = document.getElementById('mode'), zb = document.getElementById('zbtn');
+  mb.onclick = toggle('projector', mb, 'Projector view', 'Preview view');
+  zb.onclick = toggle('zones', zb, 'Show touch zones', 'Hide touch zones');
+
+  // a tap on a station jumps the story to that step and plays from there
+  svg.addEventListener('pointerdown', (e) => {
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    const tp = tpHit(p.x, p.y), z = tp || hit(p.x, p.y);
+    document.getElementById('status').textContent = z ? `tap at ${p.x.toFixed(0)}, ${p.y.toFixed(0)} mm: step ${z.id} ${z.title}` : `tap at ${p.x.toFixed(0)}, ${p.y.toFixed(0)} mm: no station`;
+    if (z) { window.seekWall(z.start); window.wallFxPlay(true); }
+  });
+  window.wallHit = hit;
+
+  const q = new URLSearchParams(location.search);
+  if (q.has('projector')) mb.onclick();
+  if (q.has('zones')) zb.onclick();
+  if (q.has('t')) { t = +q.get('t'); window.wallFxPlay(false); }
+  draw();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

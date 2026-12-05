@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sand to Mirror: 20x10 ft wall</title>
+<style>
+  :root { --paper: #faf8f4; --ink: #1d1a16; --muted: #6b645a; --line: #d8d2c8; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-size: 18px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: baseline; padding: 16px 24px; }
+  header h1 { margin: 0; font-size: 26px; font-weight: 600; }
+  header .sub, #status, button { font-family: Menlo, "SF Mono", monospace; font-size: 14px; }
+  header .sub { color: var(--muted); }
+  button { padding: 8px 14px; border: 1px solid var(--ink); background: #fff; color: var(--ink); cursor: pointer; }
+  #status { color: var(--muted); padding: 0 24px 8px; }
+  #status.bad { color: #b4532a; }
+  main { padding: 0 16px 24px; }
+  svg { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); }
+  body.noguides #guides { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sand to Mirror</h1>
+  <span class="sub">wall 20 x 10 ft, band 18 x 5 ft, 3.5 ft clear floor zone</span>
+  <button id="toggle">Hide guides</button>
+  <button id="anim" aria-pressed="true">Hide animation</button>
+  <button id="export">Export SVG</button>
+  <button id="exportL">Export layered SVG</button>
+</header>
+<div id="status"></div>
+<main><svg id="wall" xmlns="http://www.w3.org/2000/svg"></svg></main>
+<script src="js/wall.js"></script>
+<script src="js/wallfx.js"></script>
+<script src="js/export-layers.js"></script>
+<script>
+(function () {
+  const { FT, WALL: W, BAND: B } = window.WALL;
+  const svg = document.getElementById('wall');
+  svg.setAttribute('viewBox', `0 0 ${W.w} ${W.h}`);
+
+  // screen-only guides: 1 ft grid, margins, band
+  let g = '<g id="guides" fill="none">';
+  for (let x = FT; x < W.w; x += FT) g += `<line x1="${x}" y1="0" x2="${x}" y2="${W.h}" stroke="#e8e2d8" stroke-width="2"/>`;
+  for (let y = FT; y < W.h; y += FT) g += `<line x1="0" y1="${y}" x2="${W.w}" y2="${y}" stroke="#e8e2d8" stroke-width="2"/>`;
+  g += `<rect x="${B.x0}" y="${B.y0}" width="${B.x1 - B.x0}" height="${B.y1 - B.y0}" stroke="#b4532a" stroke-width="4" stroke-dasharray="24 16"/>`;
+  g += `<rect x="0" y="${B.y1}" width="${W.w}" height="${W.h - B.y1}" fill="#b4532a" fill-opacity="0.05"/>`;
+  g += `<rect x="2" y="2" width="${W.w - 4}" height="${W.h - 4}" stroke="#6b645a" stroke-width="4"/></g>`;
+  svg.innerHTML = g + window.WALL.build() + '<g id="fx"></g><g id="tp"></g>';
+
+  const view = new URLSearchParams(location.search).get('view');
+  if (view) svg.setAttribute('viewBox', view.split(',').map(Number).join(' '));
+  if (new URLSearchParams(location.search).has('noguides')) document.body.classList.add('noguides');
+
+  window.wallCheck = function () {
+    const b = document.getElementById('art').getBBox();
+    const h = 2 + 3; // half of the 4 mm silhouette stroke plus 3 mm cutter tolerance
+    const ok = b.x - h >= B.x0 && b.x + b.width + h <= B.x1 && b.y - h >= B.y0 && b.y + b.height + h <= B.y1;
+    const r = { ok, x0: +b.x.toFixed(1), x1: +(b.x + b.width).toFixed(1), y0: +b.y.toFixed(1), y1: +(b.y + b.height).toFixed(1) };
+    const st = document.getElementById('status');
+    st.textContent = `art bbox x ${r.x0} to ${r.x1}, y ${r.y0} to ${r.y1} mm (band x ${B.x0.toFixed(1)} to ${B.x1.toFixed(1)}, y ${B.y0.toFixed(1)} to ${B.y1.toFixed(1)}, ink allowance ${h} mm): ${ok ? 'inside band' : 'OUTSIDE band'}`;
+    st.className = ok ? '' : 'bad';
+    return r;
+  };
+  window.wallCheck();
+
+  const tg = document.getElementById('toggle');
+  tg.onclick = () => { document.body.classList.toggle('noguides');
+    tg.textContent = document.body.classList.contains('noguides') ? 'Show guides' : 'Hide guides'; };
+
+  // projected animation preview on top of the print (screen only, never exported)
+  const FX = window.WALLFX, fxg = document.getElementById('fx'), tpg = document.getElementById('tp');
+  const tps = FX.touchPoints(), ab = document.getElementById('anim');
+  let t = 0, last = null, on = true;
+  const q0 = new URLSearchParams(location.search);
+  if (q0.has('t')) { t = +q0.get('t'); on = false; }
+  const draw = () => {
+    fxg.innerHTML = on ? FX.render(t, window.WALL.FLOW) : '';
+    tpg.innerHTML = FX.touchMarks(t, tps);
+  };
+  (function loop(now) {
+    if (on && last !== null) { t += (now - last) / 1000; if (t >= FX.DURATION) t = 0; }
+    last = now; draw(); requestAnimationFrame(loop);
+  })(0);
+  window.seekWall = (v) => { t = v; draw(); };
+  ab.onclick = () => { on = !on; ab.setAttribute('aria-pressed', on); ab.textContent = on ? 'Hide animation' : 'Show animation'; };
+  svg.addEventListener('pointerdown', (e) => {
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    const tp = tps.find((k) => Math.hypot(p.x - k.x, p.y - k.y) <= k.r + 20);
+    if (tp) { t = tp.start; if (!on) ab.onclick(); }
+  });
+
+  document.getElementById('exportL').onclick = () => window.WALLEXPORT.download();
+  document.getElementById('export').onclick = () => {
+    const src = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="6096mm" height="3048mm" viewBox="0 0 ${W.w} ${W.h}">\n${window.WALL.build()}\n</svg>\n`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([src], { type: 'image/svg+xml' }));
+    a.download = 'sand-to-mirror-wall-20x10.svg';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+})();
+</script>
+</body>
+</html>

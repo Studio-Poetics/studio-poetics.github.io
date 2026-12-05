@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sand to Mirror frame capture</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; padding: 32px; background: #f6f3ec; color: #2b2a28; font: 20px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; max-width: 880px; }
+  h1 { font: 800 40px Poppins, "Helvetica Neue", Helvetica, sans-serif; margin: 0 0 8px; }
+  label { display: block; margin: 12px 0; }
+  input, select, button { font-size: 20px; padding: 6px 10px; }
+  button { background: #2b2a28; color: #fff; border: 0; cursor: pointer; margin-right: 8px; }
+  button:disabled { opacity: .4; }
+  #log { white-space: pre-wrap; font: 16px/1.4 Menlo, monospace; background: #fff; padding: 12px; border: 1px solid #ccc; height: 220px; overflow: auto; }
+  #bar { height: 14px; background: #ddd; margin: 14px 0; } #bar i { display: block; height: 100%; width: 0; background: #b4532a; }
+</style>
+</head>
+<body>
+<h1>Frame capture</h1>
+<p>Renders the projected fx as transparent PNG sequences. <b>Per element</b> writes one folder per element (text, machine tags, each machine, each conveyor, each connector comet, each zoom inset), grouped by step. <b>Full composite</b> keeps the old black-background clips (attract, step1 to step7). Choose an empty folder. Chrome or Edge only.</p>
+<label>Output <select id="mode"><option value="layers">Per element, transparent (manual layering)</option><option value="comp">Full composite on black (attract + step1..7)</option></select></label>
+<label>Width px (height is half) <input id="w" type="number" value="3840" step="320"></label>
+<label>Frames per second <input id="fps" type="number" value="30"></label>
+<label>Look
+  <select id="look"><option value="cream">Dark ink recoloured to cream (labels and rings project)</option><option value="raw">Raw (dark ink projects as nothing)</option></select></label>
+<div id="lw"><b>Elements</b> <button id="all" type="button">All</button><button id="none" type="button">None</button><div id="ll"></div></div>
+<button id="go">Choose folder and render</button><button id="stop" disabled>Stop</button>
+<div id="bar"><i></i></div>
+<div id="log"></div>
+<style>#ll{columns:2;font:16px/1.6 Menlo,monospace;margin:8px 0 16px} #ll label{display:block;margin:0} #ll input{font-size:16px} #ll h4{margin:8px 0 2px;font:700 18px Poppins,sans-serif;break-after:avoid}</style>
+<script src="js/wall.js"></script>
+<script src="js/wallfx.js"></script>
+<script>
+(() => {
+  const FX = window.WALLFX, { WALL: W, FLOW } = window.WALL, log = document.getElementById('log'), $ = (i) => document.getElementById(i);
+  const say = (s) => { log.textContent += s + '\n'; log.scrollTop = 1e9; };
+  let stop = false;
+  const S = FX.STEPS, D = FX.DURATION, LL = FX.layerList();
+  // element picker, grouped
+  let html = '', g = '';
+  LL.forEach((l, i) => { if (l.group !== g) { g = l.group; html += '<h4>' + g + '</h4>'; } html += '<label><input type="checkbox" data-i="' + i + '" checked> ' + l.key.split('/')[1] + '</label>'; });
+  $('ll').innerHTML = html;
+  const boxes = () => [...document.querySelectorAll('#ll input')];
+  $('all').onclick = () => boxes().forEach((b) => b.checked = true);
+  $('none').onclick = () => boxes().forEach((b) => b.checked = false);
+  const clips = () => {
+    const out = [{ name: 'attract', a: 0, b: D }];
+    S.forEach((s, i) => out.push({ name: 'step' + (i + 1), a: s.start, b: i < S.length - 1 ? S[i + 1].start : D }));
+    return out;
+  };
+  const tint = (b, look) => look === 'cream' ? b.replace(/#2b2a28/gi, '#f1e9d6') : b;
+  const wrap = (body, PW, PH, bg) => `<svg xmlns="http://www.w3.org/2000/svg" width="${PW}" height="${PH}" viewBox="0 0 ${W.w} ${W.h}">${bg ? `<rect width="${W.w}" height="${W.h}" fill="#000"/>` : ''}${body}</svg>`;
+  const svgFor = (t, look, PW, PH) => wrap(tint(FX.render(t, FLOW), look), PW, PH, true);
+  const layerSvg = (t, key, look, PW, PH) => { const b = FX.renderLayer(t, key, FLOW); return b ? wrap(tint(b, look), PW, PH, false) : ''; };
+  const toImg = (svg) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+  async function sub(root, path) { let d = root; for (const p of path.split('/')) d = await d.getDirectoryHandle(p, { create: true }); return d; }
+  async function put(dir, name, data) { const f = await dir.getFileHandle(name, { create: true }), wr = await f.createWritable(); await wr.write(data); await wr.close(); }
+  $('go').onclick = async () => {
+    const PW = +$('w').value, PH = PW / 2, fps = +$('fps').value, look = $('look').value, mode = $('mode').value;
+    let root; try { root = await showDirectoryPicker({ mode: 'readwrite' }); } catch (e) { return say('No folder chosen.'); }
+    stop = false; $('go').disabled = true; $('stop').disabled = false;
+    const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; const cx = cv.getContext('2d');
+    const png = () => new Promise((r) => cv.toBlob(r, 'image/png'));
+    let blank = null;
+    const items = mode === 'comp'
+      ? clips().map((c) => ({ name: c.name, a: c.a, b: c.b, svg: (t) => svgFor(t, look, PW, PH) }))
+      : boxes().filter((b) => b.checked).map((b) => { const l = LL[+b.dataset.i]; return { name: l.key, a: l.t0, b: Math.min(l.t1, D), svg: (t) => layerSvg(t, l.key, look, PW, PH) }; });
+    const total = items.reduce((a, c) => a + Math.ceil((c.b - c.a) * fps), 0); let done = 0; const manifest = [];
+    for (const c of items) {
+      if (stop) break;
+      const dir = await sub(root, c.name), n = Math.ceil((c.b - c.a) * fps);
+      say(c.name + ': ' + n + ' frames (' + c.a.toFixed(2) + ' s to ' + c.b.toFixed(2) + ' s)');
+      manifest.push({ folder: c.name, start_s: +c.a.toFixed(3), end_s: +c.b.toFixed(3), fps, frames: n, width: PW, height: PH });
+      for (let k = 0; k < n && !stop; k++) {
+        const t = Math.min(c.b - 1e-6, c.a + k / fps), svg = c.svg(t);
+        let blob;
+        if (!svg) { if (!blank) { cx.clearRect(0, 0, PW, PH); blank = await png(); } blob = blank; }
+        else { cx.clearRect(0, 0, PW, PH); cx.drawImage(await toImg(svg), 0, 0, PW, PH); blob = await png(); }
+        await put(dir, String(k + 1).padStart(5, '0') + '.png', blob);
+        done++; document.querySelector('#bar i').style.width = (100 * done / total) + '%';
+      }
+    }
+    await put(root, 'manifest.json', JSON.stringify({ mode, look, duration_s: D, folders: manifest }, null, 1));
+    say(stop ? 'Stopped.' : 'Done. ' + done + ' frames, manifest.json written.'); $('go').disabled = false; $('stop').disabled = true;
+  };
+  $('stop').onclick = () => { stop = true; };
+  window.captureSvgFor = (t, look) => svgFor(t, look || 'cream', 3840, 1920);
+  window.captureLayerSvg = (t, key, look) => layerSvg(t, key, look || 'cream', 3840, 1920);
+})();
+</script>
+</body>
+</html>

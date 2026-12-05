@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sand to Mirror: 3D wall simulation, to scale</title>
+<style>
+  :root { --paper: #ffffff; --ink: #0b0f1a; --muted: #3d4763; --line: #cfd8ec; --hot: #0047ab; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--paper); color: var(--ink);
+    font: 17px/1.45 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  body { display: grid; grid-template: "stage side" minmax(0, 1fr) "bar side" auto / minmax(0, 1fr) 320px; overflow: hidden; }
+  #stage { grid-area: stage; position: relative; min-height: 0; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #measure { position: absolute; width: 1200px; height: 600px; left: -9999px; top: 0; }
+  #fpsHint { position: absolute; left: 16px; top: 14px; margin: 0; padding: 8px 14px; background: #fff; border: 1px solid var(--line); border-radius: 6px; max-width: calc(100% - 32px); pointer-events: none; }
+  #status { position: absolute; left: 16px; bottom: 14px; margin: 0; padding: 8px 14px; background: #fff; border: 1px solid var(--line); border-radius: 6px; max-width: calc(100% - 32px); }
+  aside { grid-area: side; overflow-y: auto; border-left: 1px solid var(--line); padding: 20px 20px 32px; }
+  h1 { font: 800 34px/1.05 Poppins, "Helvetica Neue", sans-serif; margin: 0 0 6px; letter-spacing: -0.5px; color: var(--hot); }
+  h2 { font: 700 16px Poppins, "Helvetica Neue", sans-serif; margin: 24px 0 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+  p { margin: 0 0 8px; }
+  .note { color: var(--muted); font-size: 15px; }
+  button, select { font: 500 16px Poppins, "Helvetica Neue", sans-serif; color: var(--ink); background: #fff; border: 1px solid #9fb0d6; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: #fff; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  label.row { display: flex; align-items: center; gap: 10px; margin: 8px 0; cursor: pointer; }
+  input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--hot); margin: 0; }
+  input[type="range"] { width: 100%; accent-color: var(--hot); }
+  select { width: 100%; }
+  .out span:last-child { white-space: nowrap; }
+  .out { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; color: var(--muted); }
+  footer { grid-area: bar; border-top: 1px solid var(--line); padding: 12px 16px; display: grid; gap: 10px; }
+  .transport { display: flex; gap: 14px; align-items: center; }
+  #play { width: 52px; height: 44px; display: grid; place-items: center; padding: 0; }
+  #play .i-play, #play.paused .i-pause { display: none; }
+  #play.paused .i-play { display: block; }
+  #time { min-width: 120px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  #steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .step { display: grid; text-align: left; padding: 6px 10px; }
+  .step.next { border-color: var(--hot); box-shadow: inset 0 0 0 2px var(--hot); }
+  .step b { font-weight: 800; font-size: 20px; }
+  .step span { font: 14px "Helvetica Neue", Helvetica, Arial, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 860px) {
+    body { display: block; overflow: auto; }
+    #stage { height: 62vh; }
+    aside { border-left: 0; }
+    #steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+<svg id="measure" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+<div id="stage">
+  <canvas id="gl" aria-label="3D view of the interactive wall. Click the highlighted disc or its station to play the next step."></canvas>
+  <p id="fpsHint" hidden>First person (<span id="fpsWho"></span>). Drag to look. W A S D or arrow keys to walk. Click the highlighted disc to touch it. Pick another view to leave.</p>
+  <p id="status" role="status">Start at disc 01. Discs work in order. Drag to orbit, scroll to zoom.</p>
+</div>
+<footer>
+  <div class="transport">
+    <button id="play" aria-label="Pause">
+      <svg class="i-pause" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 4v12M13 4v12"/></svg>
+      <svg class="i-play" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 4l10 6-10 6z"/></svg>
+    </button>
+    <input id="scrub" type="range" min="0" step="0.01" value="0" aria-label="Timeline">
+    <span id="time"></span>
+  </div>
+  <div id="steps"></div>
+</footer>
+<aside>
+  <h1>Sand to Mirror</h1>
+  <p class="note">20 x 10 ft wall, to scale. Floor grid is 1 ft. The wall's bottom edge is assumed to sit on the floor.</p>
+  <p class="note">3D simulation of installation for internal testing by Studio Poetics.</p>
+  <p class="note">Designed by Studio Poetics</p>
+
+  <h2>People</h2>
+  <label class="row"><input type="checkbox" id="showAdult" checked> Adult</label>
+  <input type="range" id="adultH" min="1500" max="1900" step="10" value="1680" aria-label="Adult height">
+  <div class="out"><span>height</span><span id="adultHOut">1680 mm</span></div>
+  <label class="row"><input type="checkbox" id="showChild" checked> Child</label>
+  <input type="range" id="childH" min="900" max="1450" step="10" value="1200" aria-label="Child height">
+  <div class="out"><span>height (1200 mm is about age 7)</span><span id="childHOut">1200 mm</span></div>
+  <p style="margin-top:12px"><label for="who">Who touches on a click</label></p>
+  <select id="who">
+    <option value="auto">Nearest person</option>
+    <option value="adult">Adult</option>
+    <option value="child">Child</option>
+    <option value="none">Nobody, trigger at once</option>
+  </select>
+  <label class="row"><input type="checkbox" id="demo"> Visitor demo: take turns, steps 01 to 07</label>
+
+  <h2>View</h2>
+  <div class="grid">
+    <button data-view="threeq">Three quarter</button>
+    <button data-view="front">Front</button>
+    <button data-view="adult">Adult eyes</button>
+    <button data-view="child">Child eyes</button>
+    <button data-view="touch">Touch points</button>
+    <button data-view="side">Side</button>
+    <button data-view="rear">Behind wall</button>
+  </div>
+
+  <h2>Light</h2>
+  <div class="grid">
+    <button data-mode="design" aria-pressed="false">As designed</button>
+    <button data-mode="light" aria-pressed="true">Projected light</button>
+  </div>
+  <div id="roomRow">
+    <p style="margin-top:12px"><label for="room">Room light on the print</label></p>
+    <input type="range" id="room" min="5" max="100" value="40">
+    <p class="note">An approximation, not a lux calculation. Discs get no projector light.</p>
+  </div>
+
+  <h2>Installation</h2>
+  <label class="row"><input type="checkbox" id="showDims" checked> Dimensions</label>
+  <label class="row"><input type="checkbox" id="showProj" checked> Projectors and beams</label>
+  <label class="row"><input type="checkbox" id="shadows" checked> People cast shadows in the beam</label>
+  <p style="margin-top:12px"><label for="throw">Lens distance from wall</label></p>
+  <input type="range" id="throw" min="1500" max="5000" step="50" value="2900">
+  <div class="out"><span id="throwOut"></span></div>
+  <p class="note">Two projectors, 300 mm overlap, lens 3.75 m high, 16:10 image. Placeholder values until the projector model is fixed.</p>
+  <p class="note" id="wireOut"></p>
+</aside>
+<script src="js/wall.js"></script>
+<script src="js/wallfx.js"></script>
+<script src="js/wall3d.bundle.js"></script>
+</body>
+</html>

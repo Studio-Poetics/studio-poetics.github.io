@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>corel build</title>
+<style>
+  @page { size: 609.6mm 304.8mm; margin: 0 }
+  html, body { margin: 0; padding: 0; background: #fff }
+  svg { display: block }
+  textarea { width: 10px; height: 10px }
+</style>
+<body>
+<div id="host"></div>
+<script src="js/wall.js"></script>
+<script src="js/wallfx.js"></script>
+<script src="js/export-layers.js"></script>
+<script src="js/corel-export.js"></script>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search);
+  const mode = q.get('mode') || 'print';
+  let src;
+  // wallfx measures station groups with getBBox, so the art must be mounted in the live DOM first
+  const W0 = window.WALL.WALL;
+  const mount = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  mount.setAttribute('viewBox', '0 0 ' + W0.w + ' ' + W0.h);
+  mount.setAttribute('width', '2000'); mount.setAttribute('height', '1000');
+  mount.style.cssText = 'position:absolute;left:-9999px;top:0';
+  mount.innerHTML = window.WALL.build();
+  document.body.appendChild(mount);
+  try { src = mode === 'anim' ? WALLCOREL.animatic() : WALLCOREL.print(); } catch (e) { src = 'ERROR ' + e.message + '\n' + e.stack; }
+  mount.remove();
+  if (q.has('dump')) {
+    const ta = document.createElement('textarea');
+    ta.id = 'svgsrc'; ta.textContent = src;
+    document.body.appendChild(ta);
+    document.title = 'dumped';
+  } else {
+    // 1:10 scale page (609.6 x 304.8 mm) so every PDF reader accepts the size
+    const host = document.getElementById('host');
+    host.innerHTML = src.replace(/^<\?xml[^>]*\?>\s*/, '')
+      .replace('width="6096mm" height="3048mm"', 'width="609.6mm" height="304.8mm"');
+  }
+})();
+</script>

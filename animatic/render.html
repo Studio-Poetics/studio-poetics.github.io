@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sand to Mirror render</title>
+<style>html,body{margin:0;background:#fff;overflow:hidden}svg{display:block;width:100vw;height:100vh}#reg{display:none}</style></head>
+<body><svg id="wall" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6096 3048"></svg>
+<script src="js/wall.js"></script><script src="js/wallfx.js"></script>
+<script>
+// Print art plus projected fx, no guides or UI. frame(t) is driven by render-video.mjs.
+const svg = document.getElementById('wall'), FX = window.WALLFX;
+svg.innerHTML = window.WALL.build() + '<g id="fx"></g><g id="tp"></g>';
+const tps = FX.touchPoints(); // measures the art, so it must be mounted first
+window.frame = (t) => {
+  document.getElementById('fx').innerHTML = FX.render(t, window.WALL.FLOW);
+  document.getElementById('tp').innerHTML = FX.touchMarks(t, tps);
+};
+</script></body></html>

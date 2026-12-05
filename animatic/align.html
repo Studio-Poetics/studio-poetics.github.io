@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sand to Mirror alignment</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: crosshair;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #fff; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #panel { position: fixed; left: 24px; bottom: 24px; max-width: 760px; font-size: 20px; line-height: 1.5;
+    background: rgba(0,0,0,.78); padding: 14px 18px; border: 1px solid #555; white-space: pre-wrap; }
+  #panel.hide { display: none; }
+  #panel b { color: #ffd23f; }
+  #sizes { position: fixed; right: 24px; top: 24px; font-size: 18px; background: rgba(0,0,0,.78); padding: 10px 14px; border: 1px solid #555; }
+  #sizes input { width: 80px; font-size: 18px; background: #111; color: #fff; border: 1px solid #666; padding: 2px 6px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="sizes">Canvas / display px
+  <input id="cw" type="number"> x <input id="ch" type="number"> <button id="apply">Apply</button></div>
+<div id="panel"></div>
+<script src="js/wall.js"></script>
+<script>
+/* Manual registration of the projection to the printed vinyl.
+   Print frame: mm (6096 x 3048). Display frame: px of the projector canvas (Immersive Display Pro desktop).
+   The operator nudges a projected crosshair onto each printed mark. H maps mm to px. */
+(() => {
+  const FW = 6096, FH = 3048;
+  const REG = window.WALL.REG;
+  const cv = document.getElementById('c'), cx = cv.getContext('2d');
+  const panel = document.getElementById('panel');
+  let CW = 0, CH = 0;
+  let sel = 0, showHelp = true, preview = true, H = null, info = '';
+  const pos = [], use = [];            // projected crosshair position (px) and "use in fit" flag
+  const KEY = 'sm-align-v1';
+
+  function setSize(w, h) {
+    CW = w; CH = h;
+    cv.width = w; cv.height = h;
+    document.getElementById('cw').value = w; document.getElementById('ch').value = h;
+  }
+  function initial() {
+    const s = Math.min(CW / FW, CH / FH), ox = (CW - FW * s) / 2, oy = (CH - FH * s) / 2;
+    REG.forEach((m, i) => { pos[i] = [ox + m.x * s, oy + m.y * s]; use[i] = i < 8; });
+  }
+
+  /* ---- homography (normalised DLT, least squares) ---- */
+  function norm(pts) {
+    const n = pts.length; let mx = 0, my = 0;
+    pts.forEach((p) => { mx += p[0]; my += p[1]; }); mx /= n; my /= n;
+    let d = 0; pts.forEach((p) => { d += Math.hypot(p[0] - mx, p[1] - my); }); d /= n;
+    const s = Math.SQRT2 / (d || 1);
+    return { T: [[s, 0, -s * mx], [0, s, -s * my], [0, 0, 1]], pts: pts.map((p) => [s * (p[0] - mx), s * (p[1] - my)]) };
+  }
+  function mul(A, B) { return A.map((r, i) => B[0].map((_, j) => r.reduce((a, _, k) => a + A[i][k] * B[k][j], 0))); }
+  function inv3(m) {
+    const [[a, b, c], [d, e, f], [g, h, i]] = m;
+    const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, D = -(b * i - c * h), E = a * i - c * g,
+      F = -(a * h - b * g), G = b * f - c * e, Hh = -(a * f - c * d), I = a * e - b * d;
+    const det = a * A + b * B + c * C; if (Math.abs(det) < 1e-18) return null;
+    return [[A / det, D / det, G / det], [B / det, E / det, Hh / det], [C / det, F / det, I / det]];
+  }
+  function solve8(M, v) {   // normal equations M^T M x = M^T v, Gaussian elimination with pivoting
+    const n = 8, A = Array.from({ length: n }, () => new Array(n + 1).fill(0));
+    M.forEach((r, k) => { for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) A[i][j] += r[i] * r[j]; A[i][n] += r[i] * v[k]; } });
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      if (Math.abs(A[p][c]) < 1e-12) return null;
+      [A[c], A[p]] = [A[p], A[c]];
+      for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let j = c; j <= n; j++) A[r][j] -= f * A[c][j]; }
+    }
+    return A.map((r, i) => r[n] / r[i]);
+  }
+  function fitH(src, dst) {
+    if (src.length < 4) return null;
+    const a = norm(src), b = norm(dst), M = [], v = [];
+    a.pts.forEach((p, i) => {
+      const [x, y] = p, [u, w] = b.pts[i];
+      M.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); v.push(u);
+      M.push([0, 0, 0, x, y, 1, -w * x, -w * y]); v.push(w);
+    });
+    const h = solve8(M, v); if (!h) return null;
+    const Hn = [[h[0], h[1], h[2]], [h[3], h[4], h[5]], [h[6], h[7], 1]];
+    const Ti = inv3(b.T); if (!Ti) return null;
+    const Hf = mul(Ti, mul(Hn, a.T));
+    return Hf.map((r) => r.map((x) => x / Hf[2][2]));
+  }
+  function ap(Hm, p) { const w = Hm[2][0] * p[0] + Hm[2][1] * p[1] + Hm[2][2]; return [(Hm[0][0] * p[0] + Hm[0][1] * p[1] + Hm[0][2]) / w, (Hm[1][0] * p[0] + Hm[1][1] * p[1] + Hm[1][2]) / w]; }
+
+  function solve() {
+    const idx = REG.map((_, i) => i).filter((i) => use[i]);
+    H = fitH(idx.map((i) => [REG[i].x, REG[i].y]), idx.map((i) => pos[i]));
+    if (!H) { info = 'Need at least 4 marks (not in a line) to solve.'; return; }
+    const Hi = inv3(H); let rms = 0, worst = 0, wid = '';
+    const lines = idx.map((i) => {
+      const q = ap(Hi, pos[i]), e = Math.hypot(q[0] - REG[i].x, q[1] - REG[i].y);
+      rms += e * e; if (e > worst) { worst = e; wid = REG[i].id; }
+      return REG[i].id + ' ' + e.toFixed(1) + ' mm';
+    });
+    rms = Math.sqrt(rms / idx.length);
+    info = 'Fit from ' + idx.length + ' marks. RMS ' + rms.toFixed(1) + ' mm, worst ' + wid + ' ' + worst.toFixed(1) + ' mm.\n' + lines.join('  ');
+    save();
+  }
+
+  function selfTest() {   // synthetic: known H, noise-free, then recover
+    const Ht = [[0.62, 0.03, 140], [-0.02, 0.6, 90], [1e-6, 2e-6, 1]];
+    const src = REG.slice(0, 8).map((m) => [m.x, m.y]), dst = src.map((p) => ap(Ht, p));
+    const Hf = fitH(src, dst); let e = 0;
+    src.forEach((p, i) => { const q = ap(Hf, p); e = Math.max(e, Math.hypot(q[0] - dst[i][0], q[1] - dst[i][1])); });
+    return e;
+  }
+
+  /* ---- drawing ---- */
+  function cross(p, col, r, lw, label, big) {
+    cx.strokeStyle = col; cx.fillStyle = col; cx.lineWidth = lw;
+    cx.beginPath(); cx.moveTo(p[0] - r, p[1]); cx.lineTo(p[0] + r, p[1]); cx.moveTo(p[0], p[1] - r); cx.lineTo(p[0], p[1] + r); cx.stroke();
+    cx.beginPath(); cx.arc(p[0], p[1], r * 0.35, 0, 7); cx.stroke();
+    if (label) { cx.font = (big ? 34 : 18) + 'px Helvetica, Arial, sans-serif'; cx.fillText(label, p[0] + r * 0.5 + 6, p[1] - r * 0.5 - 4); }
+  }
+  function draw() {
+    cx.fillStyle = '#000'; cx.fillRect(0, 0, CW, CH);
+    if (preview && H) {
+      const poly = (pts, col, lw) => { cx.strokeStyle = col; cx.lineWidth = lw; cx.beginPath(); pts.forEach((p, i) => { const q = ap(H, p); i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1]); }); cx.closePath(); cx.stroke(); };
+      const B = window.WALL.BAND;
+      poly([[0, 0], [FW, 0], [FW, FH], [0, FH]], '#356', 2);
+      poly([[B.x0 ?? 304.8, B.y0 ?? 457.2 - window.WALL.SHIFT], [B.x1 ?? 5791.2, B.y0 ?? 457.2 - window.WALL.SHIFT], [B.x1 ?? 5791.2, B.y1 ?? 1981.2 - window.WALL.SHIFT], [B.x0 ?? 304.8, B.y1 ?? 1981.2 - window.WALL.SHIFT]], '#3ad', 2);
+      window.WALL.TOUCH.forEach((t) => { const c = ap(H, [t.x, 1981.2]), e = ap(H, [t.x + 63.5, 1981.2]); cx.strokeStyle = '#3d8'; cx.lineWidth = 2; cx.beginPath(); cx.arc(c[0], c[1], Math.hypot(e[0] - c[0], e[1] - c[1]), 0, 7); cx.stroke(); });
+      REG.forEach((m, i) => { if (i === sel) return; cross(ap(H, [m.x, m.y]), '#fa3', 10, 1.5); });
+    }
+    REG.forEach((m, i) => {
+      if (i === sel) return;
+      cross(pos[i], use[i] ? '#ffffff' : '#666', 22, 1.5, m.id + (use[i] ? '' : ' off'));
+    });
+    cross(pos[sel], '#ffd23f', 40, 2, REG[sel].id, true);
+    const m = REG[sel];
+    panel.className = showHelp ? '' : 'hide';
+    panel.innerHTML = '<b>' + m.id + '</b> (' + (sel + 1) + '/' + REG.length + ')  print ' + m.x + ', ' + m.y + ' mm   ' + (use[sel] ? 'in fit' : 'excluded') +
+      '\nMove the yellow crosshair onto the printed mark. <b>Arrows</b> 1 px, <b>Shift</b> 10 px, <b>Alt</b> 0.25 px, or drag. <b>Tab</b>/<b>Shift+Tab</b> next/prev, <b>Space</b> include/exclude, <b>Enter</b> solve, <b>P</b> preview of band and discs, <b>S</b> save alignment.json, <b>R</b> reset, <b>F</b> fullscreen, <b>H</b> hide this text.' +
+      (info ? '\n' + info : '');
+    requestAnimationFrame(draw);
+  }
+
+  /* ---- persistence ---- */
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ CW, CH, pos, use })); } catch (e) {} }
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.CW === CW && s.CH === CH && s.pos.length === REG.length) { s.pos.forEach((p, i) => { pos[i] = p; use[i] = s.use[i]; }); return true; } } catch (e) {} return false; }
+  function download() {
+    if (!H) solve(); if (!H) return;
+    const out = {
+      schema: 'sand-to-mirror-align-1', createdAt: new Date().toISOString(), canvas: { width: CW, height: CH },
+      printFrameMm: { width: FW, height: FH }, H,
+      marks: REG.map((m, i) => ({ id: m.id, printMm: [m.x, m.y], canvasPx: pos[i], used: !!use[i] })),
+      frameCornersPx: [[0, 0], [FW, 0], [FW, FH], [0, FH]].map((p) => ap(H, p)),
+      info,
+    };
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+    a.download = 'alignment.json'; a.click();
+  }
+
+  /* ---- input ---- */
+  addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 10 : e.altKey ? 0.25 : 1, k = e.key;
+    if (e.target.tagName === 'INPUT') return;
+    if (k.startsWith('Arrow')) { e.preventDefault(); const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; pos[sel][0] += d[0] * step; pos[sel][1] += d[1] * step; save(); }
+    else if (k === 'Tab') { e.preventDefault(); sel = (sel + (e.shiftKey ? REG.length - 1 : 1)) % REG.length; }
+    else if (k === ' ') { e.preventDefault(); use[sel] = !use[sel]; save(); }
+    else if (k === 'Enter') solve();
+    else if (k === 'p' || k === 'P') preview = !preview;
+    else if (k === 's' || k === 'S') download();
+    else if (k === 'r' || k === 'R') { initial(); H = null; info = ''; save(); }
+    else if (k === 'h' || k === 'H') showHelp = !showHelp;
+    else if (k === 'f' || k === 'F') document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+  });
+  let drag = null;
+  cv.addEventListener('mousedown', (e) => { const r = cv.getBoundingClientRect(); drag = [(e.clientX - r.left) * CW / r.width, (e.clientY - r.top) * CH / r.height]; });
+  addEventListener('mousemove', (e) => { if (!drag) return; const r = cv.getBoundingClientRect(), p = [(e.clientX - r.left) * CW / r.width, (e.clientY - r.top) * CH / r.height]; pos[sel][0] += p[0] - drag[0]; pos[sel][1] += p[1] - drag[1]; drag = p; });
+  addEventListener('mouseup', () => { if (drag) { drag = null; save(); } });
+  document.getElementById('apply').onclick = () => { setSize(+document.getElementById('cw').value, +document.getElementById('ch').value); initial(); load(); };
+
+  /* ---- boot ---- */
+  window.alignSelfTest = selfTest;
+  window.alignState = () => ({ H, pos, use, CW, CH, info });
+  const q = new URLSearchParams(location.search);
+  setSize(+q.get('w') || Math.round(innerWidth * devicePixelRatio), +q.get('h') || Math.round(innerHeight * devicePixelRatio));
+  initial(); load();
+  window.WALL.build();  // fills WALL.BAND etc. if lazily set
+  draw();
+})();
+</script>
+</body>
+</html>
