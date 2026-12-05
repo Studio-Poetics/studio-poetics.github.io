@@ -1,0 +1,357 @@
+{
+  "schemaVersion": "1.0",
+  "name": "Studio Poetics",
+  "legalName": "Poetics Research and Innovation Studio LLP",
+  "url": "https://poetics.studio",
+  "updated": "2026-12-05",
+  "description": "Studio Poetics is a design innovation studio based in Goa, Allahabad and the Cloud. We work on brand futures, technology in context, and 3D films and holograms for institutions and companies, and we make digital games, holograms and artefacts of our own. The partners trained in product design, film, immersive technology, design education and identity.",
+  "positioning": "Design innovation studio, Goa, Allahabad and the Cloud",
+  "approach": "Studies in space, form and people through diverse modes of representation, making ideas, relationships and research accessible to wider audiences.",
+  "locations": "Goa and Allahabad, India",
+  "contact": {
+    "email": "pranshu@poetics.studio",
+    "page": "https://poetics.studio/partner/",
+    "calendar": "https://calendar.app.google/86WidBnHUrc7PY3r8"
+  },
+  "services": [
+    {
+      "name": "Brand Futures",
+      "summary": "Foresight, identity and brand rules for AI. We study where a sector is heading and design brands that move with it.",
+      "url": "https://poetics.studio/design/brand-futures/",
+      "subServices": [
+        {
+          "name": "Brand foresight",
+          "summary": "We map the forces changing a sector and test where a brand should stand in five years."
+        },
+        {
+          "name": "Living identity",
+          "summary": "Identities built as motion and generative systems that change by context and stay recognisable."
+        },
+        {
+          "name": "Brand in AI",
+          "summary": "We write the rules for using AI on-brand and check how AI tools describe a brand today."
+        }
+      ]
+    },
+    {
+      "name": "Technology in Context",
+      "summary": "Responsive spaces, spatial interfaces, live wayfinding and field research. We design technology for the place and the people using it.",
+      "url": "https://poetics.studio/design/technology-in-context/",
+      "subServices": [
+        {
+          "name": "Responsive environments",
+          "summary": "Installations and spaces that sense people and change with them."
+        },
+        {
+          "name": "Spatial interfaces",
+          "summary": "Interfaces for AR glasses, wearables and ambient screens, designed for 3D space."
+        },
+        {
+          "name": "Live wayfinding",
+          "summary": "Signage with a data layer for campuses, venues and transit."
+        },
+        {
+          "name": "Field research",
+          "summary": "We study the people and the place before the technology is chosen."
+        }
+      ]
+    },
+    {
+      "name": "3D Films & Holograms",
+      "summary": "Real-time films, holographic content and 3D capture. We make 3D work that plays on screens, stands and holographic displays.",
+      "url": "https://poetics.studio/design/films-holograms/",
+      "subServices": [
+        {
+          "name": "Real-time 3D films",
+          "summary": "Films built in a game engine, so one scene gives a film, a loop and an interactive version."
+        },
+        {
+          "name": "Holographic content",
+          "summary": "Content made for volumetric and holographic displays, for stands, retail and exhibitions."
+        },
+        {
+          "name": "Digital twins and 3D capture",
+          "summary": "We scan products and places into 3D models reused in films, displays and apps."
+        }
+      ]
+    }
+  ],
+  "partners": [
+    {
+      "name": "Pranshu Chaudhary",
+      "role": "Founding Partner",
+      "focus": "Design education and innovation.",
+      "education": "New Media Design, NID",
+      "profile": "https://www.linkedin.com/in/pranshu101/"
+    },
+    {
+      "name": "Udhayan RM",
+      "role": "Founding Partner",
+      "focus": "Immersive technology and film.",
+      "education": "Visual Communication, IIT Hyderabad",
+      "profile": "https://www.linkedin.com/in/udhayan-rm-990757114/"
+    },
+    {
+      "name": "Monalisa Thakur",
+      "role": "Founding Partner",
+      "focus": "UX and product design.",
+      "education": "New Media Design, NID",
+      "profile": "https://www.linkedin.com/in/monalisa-thakur-71620056/"
+    },
+    {
+      "name": "Nikhil Rai",
+      "role": "Partner",
+      "focus": "Logo design and branding.",
+      "education": "Animation, NID",
+      "profile": "https://www.linkedin.com/in/nikhil-kumar-rai-876166171/"
+    }
+  ],
+  "alumni": [
+    {
+      "name": "Kirthana",
+      "role": "Intern",
+      "focus": "Experimental interfaces and hardware."
+    },
+    {
+      "name": "Komal",
+      "role": "Intern",
+      "focus": "Storytelling and 3D animation."
+    },
+    {
+      "name": "Priyanshi Shah",
+      "role": "Intern",
+      "focus": "Game design and 3D modelling."
+    },
+    {
+      "name": "Karthika P.",
+      "role": "Intern",
+      "focus": "2D animation and illustration."
+    }
+  ],
+  "recognition": [
+    {
+      "award": "FICCI BAF Best in XR, Museum category",
+      "result": "Runner-up",
+      "year": "2026",
+      "project": "India's Journey in Space",
+      "url": "https://poetics.studio/work/space/"
+    },
+    {
+      "award": "FICCI BAF Best in XR",
+      "result": "Winner",
+      "year": "2025",
+      "project": "Glasscape",
+      "url": null
+    },
+    {
+      "award": "Haat logo competition, iNDEXT-C, Government of Gujarat",
+      "result": "1st position",
+      "year": "2022",
+      "project": "Haat",
+      "url": "https://poetics.studio/work/haat/"
+    },
+    {
+      "award": "IKSHANA logo competition, MUHS Nashik",
+      "result": "Winner",
+      "year": "2022",
+      "project": "IKSHANA",
+      "url": "https://poetics.studio/work/ikshana/"
+    },
+    {
+      "award": "Red Dot Design Award",
+      "result": "Award",
+      "year": "2020",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "Good Design Award",
+      "result": "Award",
+      "year": "2020",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "German Design Award, German Design Council",
+      "result": "Award",
+      "year": "2021",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "London International Creative Competition",
+      "result": "Award",
+      "year": "2020",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "IxDA Interaction Awards, Engaging",
+      "result": "Award",
+      "year": "2021",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "The Architecture MasterPrize",
+      "result": "Award",
+      "year": "2020",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "Creative Communications Award",
+      "result": "Award",
+      "year": "2020",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "Muse Creative Awards: Augmented Reality, Service Apps, Business Apps",
+      "result": "Award",
+      "year": "2021",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "Designathon, IXDD Hyderabad",
+      "result": "Runner-up",
+      "year": "2019",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "SAE India CAD Modelling",
+      "result": "First place",
+      "year": "2011",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "Featured in The Hindu and Hindustan Times: Digital Preservation with VR and 3D Scan",
+      "result": "Press",
+      "year": "2017",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "Prototypes for Humanity, Dubai",
+      "result": "Invited",
+      "year": "2024",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "Film showcases: IDSFFK, Chitrakatha, KIMFF, Alpavirama",
+      "result": "Selected",
+      "year": "2017 to 2020",
+      "project": null,
+      "url": null
+    },
+    {
+      "award": "Workshops: Primer Conference; Reclaim Protocol (ZKP for QuestBook)",
+      "result": "Invited",
+      "year": "2022 to 2023",
+      "project": null,
+      "url": null
+    }
+  ],
+  "work": [
+    {
+      "title": "India Blockchain Week",
+      "year": 2025,
+      "workedWith": "India Blockchain Week",
+      "practice": [
+        "Branding",
+        "Installations"
+      ],
+      "summary": "Brand identity for India Blockchain Week 2023, bridging mandala geometry and blockchain nodes for 2000+ attendees.",
+      "award": null,
+      "url": "https://poetics.studio/work/ibw/"
+    },
+    {
+      "title": "India's Journey in Space",
+      "year": 2025,
+      "workedWith": "Science City Kolkata",
+      "practice": [
+        "Storytelling",
+        "Installations"
+      ],
+      "summary": "A 5-minute anamorphic 3D film on the major milestones of the Indian space programme, from the first sounding rocket to Chandrayaan.",
+      "award": "Runner-up, Best in XR (Museum), FICCI BAF 2026",
+      "url": "https://poetics.studio/work/space/"
+    },
+    {
+      "title": "Word Sprint",
+      "year": 2025,
+      "workedWith": "Studio Poetics (own product)",
+      "practice": [
+        "Games"
+      ],
+      "summary": "An English word game of 15-second unscramble rounds, with no ads and no sign-up. Free on Google Play.",
+      "award": null,
+      "url": "https://poetics.studio/work/wordsprint/"
+    },
+    {
+      "title": "Glasscape, holographic displays for the room",
+      "year": 2024,
+      "workedWith": "Studio Poetics, our own product line",
+      "practice": [
+        "Hardware"
+      ],
+      "summary": "Glasscape is our own line of holographic displays. Horizon, the desk model, is assembled by hand in Goa, at two or three units per quarter.",
+      "award": "Best in XR, FICCI BAF 2025",
+      "url": "https://poetics.studio/work/glasscape/"
+    },
+    {
+      "title": "Micro-Gold, a savings platform for everyday investors",
+      "year": 2024,
+      "workedWith": "Client not named. Product strategy, UX research, behavioural design",
+      "practice": [
+        "Research to application"
+      ],
+      "summary": "Micro-Gold lets people invest in gold from as little as ₹10. We designed it for daily wage earners, lower-income households and young professionals starting out.",
+      "award": null,
+      "url": "https://poetics.studio/work/micro-gold/"
+    },
+    {
+      "title": "Proving the Invisible",
+      "year": 2024,
+      "workedWith": "Reclaim Protocol",
+      "practice": [
+        "Research to application",
+        "Games"
+      ],
+      "summary": "A paper role-playing game that explains Zero Knowledge Proofs to more than 30 developers at a Reclaim Protocol hackathon.",
+      "award": null,
+      "url": "https://poetics.studio/work/reclaim/"
+    },
+    {
+      "title": "IKSHANA, a logo for a health sciences museum",
+      "year": 2022,
+      "workedWith": "Maharashtra University of Health Sciences, Nashik",
+      "practice": [
+        "Branding"
+      ],
+      "summary": "Winning entry in an open logo competition for the IKSHANA museum at Maharashtra University of Health Sciences, chosen from more than 400 submissions.",
+      "award": "Winner, IKSHANA logo competition, MUHS Nashik, 2022 (400+ entries)",
+      "url": "https://poetics.studio/work/ikshana/"
+    },
+    {
+      "title": "Haat, a logo for Gujarat's artisan markets",
+      "year": 2022,
+      "workedWith": "iNDEXT-C, Government of Gujarat",
+      "practice": [
+        "Branding"
+      ],
+      "summary": "First place in a national competition to design the common brand for Gujarat's haats, the permanent markets where artisans sell handloom and handicraft work.",
+      "award": "1st position, national logo competition for Haat, iNDEXT-C, 2022",
+      "url": "https://poetics.studio/work/haat/"
+    }
+  ],
+  "resources": {
+    "readable": "https://poetics.studio/agents/",
+    "llms": "https://poetics.studio/llms.txt",
+    "sitemap": "https://poetics.studio/sitemap-index.xml"
+  }
+}

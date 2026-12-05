@@ -1,0 +1,39 @@
+# Studio Poetics
+
+> Studio Poetics is a design innovation studio based in Goa, Allahabad and the Cloud. We work on brand futures, technology in context, and 3D films and holograms for institutions and companies, and we make digital games, holograms and artefacts of our own. The partners trained in product design, film, immersive technology, design education and identity.
+
+Legal name: Poetics Research and Innovation Studio LLP
+
+Approach: Studies in space, form and people through diverse modes of representation, making ideas, relationships and research accessible to wider audiences.
+
+## Services
+- [All services](https://poetics.studio/design/)
+- [Brand Futures](https://poetics.studio/design/brand-futures/): Foresight, identity and brand rules for AI. We study where a sector is heading and design brands that move with it.
+- [Technology in Context](https://poetics.studio/design/technology-in-context/): Responsive spaces, spatial interfaces, live wayfinding and field research. We design technology for the place and the people using it.
+- [3D Films & Holograms](https://poetics.studio/design/films-holograms/): Real-time films, holographic content and 3D capture. We make 3D work that plays on screens, stands and holographic displays.
+
+## Team
+- Pranshu Chaudhary, Founding Partner: Design education and innovation.
+- Udhayan RM, Founding Partner: Immersive technology and film.
+- Monalisa Thakur, Founding Partner: UX and product design.
+- Nikhil Rai, Partner: Logo design and branding.
+- Kirthana, Intern (past): Experimental interfaces and hardware.
+- Komal, Intern (past): Storytelling and 3D animation.
+- Priyanshi Shah, Intern (past): Game design and 3D modelling.
+- Karthika P., Intern (past): 2D animation and illustration.
+
+## Work
+- [India Blockchain Week](https://poetics.studio/work/ibw/): Brand identity for India Blockchain Week 2023, bridging mandala geometry and blockchain nodes for 2000+ attendees.
+- [India's Journey in Space](https://poetics.studio/work/space/): A 5-minute anamorphic 3D film on the major milestones of the Indian space programme, from the first sounding rocket to Chandrayaan.
+- [Word Sprint](https://poetics.studio/work/wordsprint/): An English word game of 15-second unscramble rounds, with no ads and no sign-up. Free on Google Play.
+- [Glasscape, holographic displays for the room](https://poetics.studio/work/glasscape/): Glasscape is our own line of holographic displays. Horizon, the desk model, is assembled by hand in Goa, at two or three units per quarter.
+- [Micro-Gold, a savings platform for everyday investors](https://poetics.studio/work/micro-gold/): Micro-Gold lets people invest in gold from as little as ₹10. We designed it for daily wage earners, lower-income households and young professionals starting out.
+- [Proving the Invisible](https://poetics.studio/work/reclaim/): A paper role-playing game that explains Zero Knowledge Proofs to more than 30 developers at a Reclaim Protocol hackathon.
+- [IKSHANA, a logo for a health sciences museum](https://poetics.studio/work/ikshana/): Winning entry in an open logo competition for the IKSHANA museum at Maharashtra University of Health Sciences, chosen from more than 400 submissions.
+- [Haat, a logo for Gujarat's artisan markets](https://poetics.studio/work/haat/): First place in a national competition to design the common brand for Gujarat's haats, the permanent markets where artisans sell handloom and handicraft work.
+
+## Studio
+- [Facts and resources](https://poetics.studio/agents/): plain-language summary for people and agents
+- [studio.json](https://poetics.studio/studio.json): the same facts as JSON
+- [Studio and partners](https://poetics.studio/studio/)
+- [Contact](https://poetics.studio/partner/): pranshu@poetics.studio
