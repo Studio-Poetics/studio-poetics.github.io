@@ -144,6 +144,10 @@ function updateFx(t, now) {
   body = body.replace(/stroke="#f6efde"/gi, `stroke="${bg}"`)
     .replace(/(<circle\b[^>]*?fill=)"#f6efde"/gi, `$1"${bg}"`)
     .replace(/#f6efde/gi, '#ffffff'); // what is left is light lettering
+  // projected: all lettering is white light. Dark outlines (halos) stay, they keep it readable
+  if (projected) body = body.replace(/<text\b[^>]*>/g, (tag) => tag
+    .replace(/\bfill="#[0-9a-f]{3,8}"/i, 'fill="#ffffff"')
+    .replace(/\bstroke="(?!#000000|#3a2a22)#[0-9a-f]{3,8}"/i, 'stroke="#ffffff"'));
   svgImage(body, fx.c).then((img) => {
     fx.x.clearRect(0, 0, fx.c.width, fx.c.height);
     fx.x.drawImage(img, 0, 0, fx.c.width, fx.c.height);
@@ -158,19 +162,23 @@ PROJ.w = (W.w - 2 * 304.8 + PROJ.overlap) / 2; // image width per projector
 PROJ.x = [wx(304.8 + PROJ.w / 2), wx(W.w - 304.8 - PROJ.w / 2)];
 const uni = {
   artMap: { value: art.t }, fxMap: { value: fx.t },
-  projected: { value: 1 }, room: { value: 0.4 }, shadows: { value: 1 },
+  projected: { value: 1 }, room: { value: 0.25 }, gain: { value: 1.8 }, shadows: { value: 1 },
   proj0: { value: V(PROJ.x[0], PROJ.y, PROJ.d) }, proj1: { value: V(PROJ.x[1], PROJ.y, PROJ.d) },
   blend: { value: new THREE.Vector2(-PROJ.overlap / 2, PROJ.overlap / 2) },
   capA: { value: Array.from({ length: NCAP }, () => new THREE.Vector4()) },
   capB: { value: Array.from({ length: NCAP }, () => new THREE.Vector4()) },
   ncap: { value: 0 },
+  // next-disc cue and touch ripple: drawn by the wall shader, so they are projector light on the print
+  cueMap: { value: null }, cuePos: { value: new THREE.Vector2() }, cueA: { value: 0 }, cueBeat: { value: 0 },
+  ripPos: { value: new THREE.Vector2() }, ripU: { value: -1 },
 };
+const CUE = 360; // mm square of the cue lettering, centred on the disc
 const wallMat = new THREE.ShaderMaterial({
   uniforms: uni,
   vertexShader: `varying vec2 vUv; varying vec3 vW;
     void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `
-    uniform sampler2D artMap, fxMap; uniform float projected, room, shadows; uniform vec3 proj0, proj1; uniform vec2 blend;
+    uniform sampler2D artMap, fxMap; uniform float projected, room, gain, shadows; uniform vec3 proj0, proj1; uniform vec2 blend;
     uniform vec4 capA[${NCAP}], capB[${NCAP}]; uniform int ncap;
     varying vec2 vUv; varying vec3 vW;
     // shortest distance between segments p1-q1 and p2-q2
@@ -193,7 +201,28 @@ const wallMat = new THREE.ShaderMaterial({
       }
       return v;
     }
+    uniform sampler2D cueMap; uniform vec2 cuePos, ripPos; uniform float cueA, cueBeat, ripU;
+    float ring(float d, float r, float hw){ return 1.0 - smoothstep(hw - 1.2, hw + 1.2, abs(d - r)); }
+    float expoOut(float u){ return u >= 1.0 ? 1.0 : 1.0 - pow(2.0, -10.0 * u); }
+    // amount of cue light at this point of the wall; the disc face (63.5 mm) stays unlit
+    float cueLight(vec2 p){
+      vec2 q = p - cuePos; float d = length(q);
+      float txt = texture2D(cueMap, q / ${CUE}.0 + 0.5).a;
+      float glow = 0.32 * exp(-pow((d - 71.0) / 5.5, 2.0));
+      float steady = 0.5 * ring(d, 71.0, 1.4);
+      float travel = 0.6 * (1.0 - cueBeat) * ring(d, 66.0 + 12.0 * expoOut(cueBeat), 1.5);
+      float c = cueA * (smoothstep(63.5, 66.5, d) * min(glow + steady + travel, 1.0) + txt);
+      if (ripU >= 0.0) {
+        float r = length(p - ripPos), face = smoothstep(63.5, 66.5, r);
+        for (int i = 0; i < 2; i++) {
+          float u = clamp((ripU - 0.18 * float(i)) / 0.82, 0.0, 1.0);
+          if (u > 0.0) c += face * (1.0 - u) * ring(r, 66.0 + 80.0 * expoOut(u), 3.0);
+        }
+      }
+      return clamp(c, 0.0, 1.0);
+    }
     void main(){
+      float cue = cueLight(vW.xy);
       vec3 base = texture2D(artMap, vUv).rgb;
       vec4 f = texture2D(fxMap, vUv);
       float w1 = smoothstep(blend.x, blend.y, vW.x);
@@ -205,9 +234,13 @@ const wallMat = new THREE.ShaderMaterial({
         // additive light on the print, in linear space: paper reflects room light plus projector light
         vec3 alb = pow(base, vec3(2.2));
         vec3 light = pow(f.rgb, vec3(2.2)) * f.a;
-        col = pow(alb * (vec3(room) + light * vis * 0.95), vec3(1.0/2.2));
+        vec3 refl = alb * (vec3(room) + (light * gain + vec3(cue * 0.95)) * vis);
+        // over white, scale all channels together so coloured light keeps its hue
+        refl /= max(1.0, max(refl.r, max(refl.g, refl.b)));
+        col = pow(refl, vec3(1.0/2.2));
       } else {
         col = mix(base, f.rgb, f.a * vis);
+        col = mix(col, vec3(180.0, 83.0, 42.0) / 255.0, cue * vis * 0.85);
         col *= mix(0.78, 1.0, vis);
       }
       gl_FragColor = vec4(col, 1.0);
@@ -278,10 +311,11 @@ function placeProjectors() {
   projUnits[0].bar.position.z = PROJ.d + 40;
   projUnits.slice(1).forEach((u) => u.g.position.set(u.x, PROJ.y, PROJ.d + 215));
   beamGroup.clear();
-  const bandMid = wy((457.2 + 1981.2) / 2 - SHIFT), hh = PROJ.w / 1.6 / 2;
+  // image spans from the band top to just below the cue rings around the touch discs
+  const imgMid = wy((457.2 - SHIFT + tps[0].y + 100) / 2), hh = PROJ.w / 1.6 / 2;
   PROJ.x.forEach((x) => {
     const o = V(x, PROJ.y, PROJ.d);
-    const c = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => V(x + sx * PROJ.w / 2, bandMid + sy * hh, 2));
+    const c = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => V(x + sx * PROJ.w / 2, imgMid + sy * hh, 2));
     const tri = [], ln = [];
     c.forEach((p, i) => {
       const q = c[(i + 1) % 4];
@@ -579,45 +613,28 @@ let next = 0, busy = false;
 let stopAt = null;
 // a step ends after its connector has reached the next station, just before that step begins
 const endOf = (i) => (i === FX.STEPS.length - 1 ? FX.DURATION : FX.STEPS[i + 1].start) - 0.01;
-const ripple = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: '#0047ab', transparent: true, depthWrite: false }));
-ripple.visible = false;
-scene.add(ripple);
-let rippleT = 1;
+let ripT = 1, cueT = 0; // touch ripple and cue fade-in, 0..1
 function say(s) { $('status').textContent = s; }
 
-/* ---------- next disc highlight: pulsing ring and "CLICK HERE" on the same curve ---------- */
-const CUE = 360; // mm square, centred on the disc
+/* ---------- next disc cue: "CLICK HERE" lettering curved over the disc, light from the wall shader ---------- */
 const cueTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 1024;
   const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  tex.draw = () => {
-    const g = c.getContext('2d'), k = 1024 / CUE;
-    g.setTransform(k, 0, 0, k, 512, 512);
-    g.clearRect(-CUE / 2, -CUE / 2, CUE, CUE);
-    g.font = '700 44px Poppins, Helvetica, sans-serif';
-    g.textAlign = 'center'; g.lineJoin = 'round';
-    const R = 104, gap = 3, chars = [...'CLICK HERE'], w = chars.map((ch) => g.measureText(ch).width + gap);
-    let a = -w.reduce((x, y) => x + y, 0) / R / 2;
-    chars.forEach((ch, i) => {
-      a += w[i] / R / 2;
-      g.save(); g.rotate(a); g.translate(0, -R);
-      g.strokeStyle = '#ffffff'; g.lineWidth = 12; g.strokeText(ch, 0, 0);
-      g.fillStyle = '#0047ab'; g.fillText(ch, 0, 0);
-      g.restore();
-      a += w[i] / R / 2;
-    });
-    tex.needsUpdate = true;
-  };
-  tex.draw();
+  tex.anisotropy = 8;
+  const g = c.getContext('2d'), k = 1024 / CUE;
+  g.setTransform(k, 0, 0, k, 512, 512);
+  g.font = '700 22px Menlo, monospace'; // same face as the machine tags on the wall
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
+  const R = 86, gap = 4, chars = [...'CLICK HERE'], w = chars.map((ch) => g.measureText(ch).width + gap);
+  let a = -w.reduce((x, y) => x + y, 0) / R / 2;
+  chars.forEach((ch, i) => {
+    a += w[i] / R / 2;
+    g.save(); g.rotate(a); g.translate(0, -R); g.fillText(ch, 0, 0); g.restore();
+    a += w[i] / R / 2;
+  });
   return tex;
 })();
-const flat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...o });
-const cue = new THREE.Group();
-const cueRing = new THREE.Mesh(new THREE.RingGeometry(72, 88, 96), flat({ color: '#0047ab' }));
-const cueText = new THREE.Mesh(new THREE.PlaneGeometry(CUE, CUE), flat({ map: cueTex }));
-cue.add(cueRing, cueText);
-scene.add(cue);
+uni.cueMap.value = cueTex;
 function seek(v) { t = clamp(v, 0, FX.DURATION); return t; }
 function setPlaying(on) {
   playing = on;
@@ -627,8 +644,8 @@ function setPlaying(on) {
 function fire(id, at) {
   const st = FX.STEPS.find((s) => s.id === id);
   seek(st.start); stopAt = endOf(FX.STEPS.indexOf(st)); setPlaying(true); // one play per touch
-  ripple.position.set(wx(at.x), wy(at.y), 8);
-  ripple.visible = true; rippleT = 0;
+  uni.ripPos.value.set(wx(at.x), wy(at.y));
+  ripT = 0;
   say(`Step ${id} ${st.title}: playing from ${st.start.toFixed(1)} s`);
 }
 function chooseActor(p) {
@@ -839,6 +856,8 @@ function applyRoom() {
   scene.background.set('#e8edf7').multiplyScalar(0.55 + 0.45 * k);
 }
 $('room').oninput = applyRoom;
+$('gain').oninput = (e) => { uni.gain.value = e.target.value / 100; };
+uni.gain.value = $('gain').value / 100;
 document.querySelector('[data-mode="light"]').click(); // projected light is the default
 $('shadows').onchange = (e) => { uni.shadows.value = e.target.checked ? 1 : 0; };
 $('showDims').onchange = (e) => { dims.visible = e.target.checked; };
@@ -908,19 +927,14 @@ function frame(now) {
     });
   });
   uni.ncap.value = n;
-  cue.visible = !busy;
   const nd = tps.find((p) => p.id === FX.STEPS[next].id);
-  cue.position.set(wx(nd.x), wy(nd.y), 9);
-  const beat = (time % 1.4) / 1.4;
-  cueRing.scale.setScalar(1 + 0.12 * Math.sin(beat * Math.PI));
+  cueT = busy ? 0 : Math.min(1, cueT + dt / 0.6);
+  uni.cuePos.value.set(wx(nd.x), wy(nd.y));
+  uni.cueA.value = expoOut(cueT);
+  uni.cueBeat.value = (time % 2) / 2;
   document.querySelectorAll('.step').forEach((b) => b.classList.toggle('next', !busy && b.dataset.step === nd.id));
-  if (ripple.visible) {
-    rippleT += dt / 0.9;
-    const u = expoOut(clamp(rippleT));
-    ripple.scale.setScalar(70 + 260 * u);
-    ripple.material.opacity = 1 - clamp(rippleT);
-    if (rippleT >= 1) ripple.visible = false;
-  }
+  ripT = Math.min(1, ripT + dt / 0.9);
+  uni.ripU.value = ripT < 1 ? ripT : -1;
   if (tween) {
     tween.u = Math.min(1, tween.u + dt / 1.1);
     const u = expoOut(tween.u);
@@ -964,7 +978,6 @@ document.fonts.load('700 64px Poppins').finally(() => {
   people.forEach((a) => a.setHeight(a.H)); // redraw tags with the loaded font
   placeProjectors();
   applyRoom();
-  cueTex.draw(); // with the loaded font
   const q = new URLSearchParams(location.search);
   if (q.has('t')) { seek(+q.get('t')); setPlaying(false); }
   setView(VIEWS[q.get('view')] ? q.get('view') : 'threeq', true);
